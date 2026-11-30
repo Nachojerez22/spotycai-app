@@ -29,12 +29,9 @@ class Logo extends StatelessWidget {
       children: [
         LogoMark(height: size * 1.15),
         SizedBox(width: size * 0.3),
-        ShaderMask(
-          shaderCallback: (r) => const LinearGradient(colors: [kGoldLight, kGold]).createShader(r),
-          child: Text(
-            'Spotycai',
-            style: TextStyle(fontFamily: kDisplayFont, fontSize: size, color: Colors.white, height: 1.25),
-          ),
+        Text(
+          'Spotycai',
+          style: TextStyle(fontFamily: kDisplayFont, fontSize: size, color: kGold, height: 1.25),
         ),
       ],
     );

@@ -120,7 +120,6 @@ class _CarnavalBanner extends StatelessWidget {
         child: Stack(
           children: [
             // Confeti y serpentinas de fondo.
-            const Positioned.fill(child: CustomPaint(painter: ConfettiPainter())),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
               child: Row(
