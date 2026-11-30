@@ -4,7 +4,9 @@ import '../../api/models.dart';
 import '../../player/player.dart';
 import '../album_screen.dart';
 import '../artist_screen.dart';
+import '../actions.dart';
 import '../channel_screen.dart';
+import '../playlist_screen.dart';
 import 'artwork.dart';
 
 void openAlbum(BuildContext c, Album a) =>
@@ -24,6 +26,9 @@ void openChannel(BuildContext c, Channel ch) => Navigator.of(c).push(
     builder: (_) => ChannelScreen(slug: ch.slug, restriction: ch.restriction, title: ch.name),
   ),
 );
+
+void openPlaylist(BuildContext c, Playlist p) =>
+    Navigator.of(c).push(MaterialPageRoute(builder: (_) => PlaylistScreen(playlist: p)));
 
 class _Card extends StatelessWidget {
   const _Card({required this.image, required this.title, this.subtitle, this.circle = false, this.onTap});
@@ -90,6 +95,40 @@ class ArtistCard extends StatelessWidget {
       _Card(image: artist.image, title: artist.name, circle: true, onTap: () => openArtist(context, artist));
 }
 
+class PlaylistCard extends StatelessWidget {
+  const PlaylistCard(this.playlist, {super.key});
+  final Playlist playlist;
+
+  @override
+  Widget build(BuildContext context) => _Card(
+    image: playlist.image,
+    title: playlist.name,
+    subtitle: playlist.ownerName,
+    onTap: () => openPlaylist(context, playlist),
+  );
+}
+
+/// Pista mostrada como tarjeta (en cuadrículas y filas): al pulsar, suena.
+class TrackCard extends StatelessWidget {
+  const TrackCard({super.key, required this.tracks, required this.index});
+  final List<Track> tracks;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tracks[index];
+    return GestureDetector(
+      onLongPress: () => showTrackMenu(context, t),
+      child: _Card(
+        image: t.artwork,
+        title: t.name,
+        subtitle: t.artistNames,
+        onTap: () => PlayerController.instance.playTracks(tracks, index: index),
+      ),
+    );
+  }
+}
+
 class GenreCard extends StatelessWidget {
   const GenreCard(this.genre, {super.key});
   final Genre genre;
@@ -138,16 +177,28 @@ String formatDuration(Duration d) {
 }
 
 class TrackTile extends StatelessWidget {
-  const TrackTile({super.key, required this.tracks, required this.index, this.showArtwork = true});
+  const TrackTile({
+    super.key,
+    required this.tracks,
+    required this.index,
+    this.showArtwork = true,
+    this.playlist,
+    this.onRemoved,
+  });
 
   final List<Track> tracks;
   final int index;
   final bool showArtwork;
 
+  /// Lista a la que pertenece (para poder quitar la pista de ella).
+  final Playlist? playlist;
+  final VoidCallback? onRemoved;
+
   @override
   Widget build(BuildContext context) {
     final t = tracks[index];
     final ctl = PlayerController.instance;
+    void menu() => showTrackMenu(context, t, fromPlaylist: playlist, onRemoved: onRemoved);
     return StreamBuilder<Track?>(
       stream: ctl.currentStream,
       initialData: ctl.current,
@@ -156,6 +207,7 @@ class TrackTile extends StatelessWidget {
         final color = playing ? Theme.of(context).colorScheme.primary : null;
         return ListTile(
           enabled: t.playable,
+          contentPadding: const EdgeInsets.only(left: 16, right: 4),
           leading: showArtwork
               ? Artwork(t.artwork, size: 48)
               : SizedBox(
@@ -172,28 +224,42 @@ class TrackTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: color),
           ),
-          subtitle: Text(t.artistNames, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Text(
-            t.durationMs > 0 ? formatDuration(t.duration) : '',
-            style: const TextStyle(color: Colors.white60),
+          subtitle: Text(
+            [t.artistNames, if (t.durationMs > 0) formatDuration(t.duration)].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
+          trailing: IconButton(icon: const Icon(Icons.more_vert), tooltip: 'Opciones', onPressed: menu),
           onTap: () => ctl.playTracks(tracks, index: index),
+          onLongPress: menu,
         );
       },
     );
   }
 }
 
-/// Muestra un elemento de canal con su tarjeta correspondiente.
-Widget contentCard(ContentItem item) => switch (item) {
-  AlbumItem(:final album) => AlbumCard(album),
-  ArtistItem(:final artist) => ArtistCard(artist),
-  GenreItem(:final genre) => GenreCard(genre),
-  TrackItem(:final track) => AlbumCard(
-    Album(id: track.album?.id ?? 0, name: track.name, artists: track.artists, image: track.artwork),
-  ),
-  ChannelItem(:final channel) => ListTile(title: Text(channel.name)),
-};
+/// Muestra un elemento de canal con su tarjeta correspondiente. [items] es
+/// la lista completa, para que al pulsar una pista suene la lista entera.
+Widget contentCard(ContentItem item, [List<ContentItem> items = const []]) {
+  switch (item) {
+    case AlbumItem(:final album):
+      return AlbumCard(album);
+    case ArtistItem(:final artist):
+      return ArtistCard(artist);
+    case GenreItem(:final genre):
+      return GenreCard(genre);
+    case PlaylistItem(:final playlist):
+      return PlaylistCard(playlist);
+    case TrackItem(:final track):
+      final tracks = items.whereType<TrackItem>().map((i) => i.track).toList();
+      final i = tracks.indexWhere((t) => t.id == track.id);
+      return i < 0 ? TrackCard(tracks: [track], index: 0) : TrackCard(tracks: tracks, index: i);
+    case ChannelItem(:final channel):
+      return Builder(
+        builder: (context) => ListTile(title: Text(channel.name), onTap: () => openChannel(context, channel)),
+      );
+  }
+}
 
 /// Fila horizontal con título y "Ver todo".
 class Section extends StatelessWidget {
@@ -224,7 +290,8 @@ class Section extends StatelessWidget {
         ),
       ),
       SizedBox(
-        height: itemWidth + 62,
+        // Carátula + 2 líneas de título + subtítulo + márgenes.
+        height: itemWidth + 84,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api.dart';
 import '../api/models.dart';
 import '../player/player.dart';
+import 'actions.dart';
 import 'widgets/artwork.dart';
 import 'widgets/cards.dart';
 import 'widgets/states.dart';
@@ -14,7 +15,16 @@ class ArtistScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(artist.name)),
+    appBar: AppBar(
+      title: Text(artist.name),
+      actions: [
+        LikeButton(type: 'artist', id: artist.id),
+        IconButton(
+          icon: const Icon(Icons.share),
+          onPressed: () => share(artist.name, 'https://play.spotycai.com/artist/${artist.id}'),
+        ),
+      ],
+    ),
     body: AsyncView<ArtistDetail>(
       load: () => SpotycaiApi.instance.artist(artist.id),
       builder: (context, d) => _ArtistBody(detail: d),

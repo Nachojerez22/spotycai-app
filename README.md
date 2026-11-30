@@ -7,9 +7,22 @@ App nativa (Flutter) de [play.spotycai.com](https://play.spotycai.com): las copl
 - **Inicio:** Novedades, Discos destacados y Pistas destacadas (los mismos canales que la web).
 - **Modalidades:** chirigotas, comparsas, coros, cuartetos... y dentro de cada una sus autores, discos y pistas.
 - **Autores:** listado completo con su ficha (pistas populares, discos, autores similares).
-- **Buscar:** autores, discos y pistas.
-- **Reproductor:** cola, aleatorio, repetir, barra de progreso, mini reproductor y reproducción en
-  segundo plano con controles en la notificación y la pantalla de bloqueo.
+- **Buscar:** autores, discos, listas y pistas.
+- **Cuenta:** inicio de sesión y registro con la misma cuenta de la web (el token se guarda cifrado).
+- **Biblioteca:** Me gusta, listas propias (crear, borrar, añadir y quitar pistas), discos y autores guardados.
+- **Reproductor:** cola (reproducir a continuación, añadir, quitar), aleatorio, repetir, temporizador para
+  dormir, compartir y recuerda lo último que sonaba al volver a abrir la app.
+- **Pantalla apagada:** servicio de audio en primer plano con controles en la notificación, la pantalla de
+  bloqueo, auriculares y Bluetooth. Se pausa al desconectar los auriculares.
+- **Android Auto:** navegación por Novedades, Destacados, Pistas destacadas, Modalidades, Me gusta y Mis
+  listas, búsqueda y voz ("Ok Google, pon Los Pibes en Spotycai").
+
+### Android Auto con el APK de GitHub
+
+Android Auto solo muestra apps instaladas desde Google Play, salvo que se activen las fuentes
+desconocidas: en el móvil, abre **Android Auto → Ajustes**, pulsa 10 veces sobre **Versión** para
+activar el modo desarrollador, y en el menú ⋮ → **Ajustes de desarrollador** marca
+**Fuentes desconocidas**.
 
 ## Cómo está hecha la web (y cómo la usa la app)
 
@@ -24,9 +37,15 @@ sin hacer nada más.
 | Disco | `albums/{id}` |
 | Autor | `artists/{id}` y `artists/{id}/albums?page=N` |
 | Búsqueda | `search?query=...` |
+| Inicio de sesión / registro | `POST auth/login`, `POST auth/register` (con `token_name`) |
+| Usuario y "me gusta" | `bootstrap-data` |
+| Biblioteca | `users/me/liked-tracks`, `liked-albums`, `liked-artists`, `users/me/playlists` |
+| Me gusta | `POST users/me/add-to-library` / `remove-from-library` |
+| Listas | `playlists/{id}/tracks`, `POST playlists`, `POST playlists/{id}/tracks/add` / `remove` |
 
-La API acepta invitados porque Laravel Sanctum trata como "de la propia web" las peticiones con
-`Referer: https://play.spotycai.com/`. Si en el panel de BeMusic se cambia el dominio o se exige
+La API acepta invitados porque Laravel Sanctum trata como "de la propia web" las lecturas con
+`Referer: https://play.spotycai.com/`. Con sesión se usa un token personal (`Authorization: Bearer`)
+y no se envía el Referer: si se enviara, Sanctum pediría el token CSRF de la web (error 419). Si en el panel de BeMusic se cambia el dominio o se exige
 iniciar sesión para escuchar, habrá que ajustar `lib/api/api.dart`.
 
 Los MP3 y las carátulas se sirven directamente desde Backblaze B2.
@@ -46,7 +65,13 @@ https://github.com/Nachojerez22/spotycai-app/releases/download/ultima/spotycai.a
 
 Cada push a `main` compila el APK en GitHub Actions y lo publica en esa release. Para instalarlo hay que permitir "instalar apps de origen desconocido".
 
+## Firma del APK
+
+El CI firma con la clave del repositorio si existen los secretos `ANDROID_KEYSTORE_BASE64` (el
+`.jks` en base64) y `ANDROID_KEYSTORE_PASSWORD` (alias `spotycai`). Sin ellos firma con una clave
+temporal distinta en cada compilación, y Android no deja instalar una versión encima de otra.
+
 ## Pendiente
 
-- Iniciar sesión, "me gusta" y listas de reproducción del usuario.
-- Clave de firma propia para publicar en Google Play.
+- Verificación en dos pasos al iniciar sesión.
+- Publicar en Google Play (cuenta de desarrollador).

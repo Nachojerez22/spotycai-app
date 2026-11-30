@@ -78,6 +78,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   if (r.artists.isNotEmpty)
                     Section(title: 'Autores', children: [for (final a in r.artists) ArtistCard(a)]),
+                  if (r.playlists.isNotEmpty)
+                    Section(title: 'Listas', children: [for (final p in r.playlists) PlaylistCard(p)]),
                   if (r.albums.isNotEmpty)
                     Section(title: 'Discos', children: [for (final a in r.albums) AlbumCard(a)]),
                   if (r.tracks.isNotEmpty) ...[

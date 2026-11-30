@@ -65,7 +65,7 @@ class MiniPlayer extends StatelessWidget {
                           onPressed: ctl.togglePlay,
                         ),
                       ),
-                      IconButton(icon: const Icon(Icons.skip_next), onPressed: ctl.player.seekToNext),
+                      IconButton(icon: const Icon(Icons.skip_next), onPressed: ctl.next),
                     ],
                   ),
                 ),

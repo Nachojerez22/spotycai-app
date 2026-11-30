@@ -72,7 +72,9 @@ class _ChannelScreenState extends State<ChannelScreen> {
 
   Widget _body() {
     if (_items.isEmpty && _loading) return const LoadingView();
-    if (_items.isEmpty && _error != null) return ErrorView(onRetry: () => _load(reset: true));
+    if (_items.isEmpty && _error != null) {
+      return ErrorView(onRetry: () => _load(reset: true), message: '$_error');
+    }
     final ch = _channel;
     if (ch == null) return const SizedBox();
 
@@ -114,7 +116,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
             childAspectRatio: ch.contentModel == 'genre' ? 1 : 0.72,
           ),
           itemCount: _items.length,
-          itemBuilder: (_, i) => contentCard(_items[i]),
+          itemBuilder: (_, i) => contentCard(_items[i], _items),
         ),
       ),
     ];
@@ -137,7 +139,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
     return Section(
       title: sub.name,
       onSeeAll: () => openChannel(context, sub),
-      children: [for (final item in sub.content.items) contentCard(item)],
+      children: [for (final item in sub.content.items) contentCard(item, sub.content.items)],
     );
   }
 

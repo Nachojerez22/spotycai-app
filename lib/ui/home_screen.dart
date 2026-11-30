@@ -18,8 +18,17 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Channel>> _future = _load();
 
-  Future<List<Channel>> _load() =>
-      Future.wait(HomeScreen.channels.map((s) => SpotycaiApi.instance.channel(s)));
+  /// Si falla un canal se muestran los demás; solo es error si fallan todos.
+  Future<List<Channel>> _load() async {
+    final results = await Future.wait(
+      HomeScreen.channels.map(
+        (s) => SpotycaiApi.instance.channel(s).then<Channel?>((c) => c, onError: (_) => null),
+      ),
+    );
+    final ok = results.whereType<Channel>().toList();
+    if (ok.isEmpty) throw ApiException('No se ha podido cargar. Comprueba tu conexión.');
+    return ok;
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -71,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Section(
       title: ch.name,
       onSeeAll: () => openChannel(context, ch),
-      children: [for (final item in ch.content.items.take(20)) contentCard(item)],
+      children: [for (final item in ch.content.items.take(20)) contentCard(item, ch.content.items)],
     );
   }
 }

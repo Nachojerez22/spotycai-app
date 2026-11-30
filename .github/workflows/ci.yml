@@ -45,8 +45,26 @@ jobs:
       - name: Tests
         run: flutter test
 
-      # APK de prueba firmado con la clave de depuración: se instala a mano
-      # en el móvil. Para Google Play hará falta una clave de firma propia.
+      # Firma propia, para que cada versión se instale encima de la anterior.
+      # Secretos del repositorio: ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_PASSWORD.
+      # Si no existen, se firma con una clave de depuración temporal.
+      - name: Preparar la firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Sin secretos de firma: el APK se firma con una clave temporal."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/spotycai-release.jks
+          cat > android/key.properties <<PROPS
+          storeFile=app/spotycai-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=spotycai
+          keyPassword=$KEYSTORE_PASSWORD
+          PROPS
+
       - name: Compilar APK
         run: flutter build apk --release
 

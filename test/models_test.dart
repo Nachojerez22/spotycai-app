@@ -55,4 +55,34 @@ void main() {
     expect((p.items.single as GenreItem).genre.displayName, 'coro');
     expect(p.nextPage, 2);
   });
+
+  test('una pista guardada se recupera igual (cola recordada)', () {
+    final a = Album.fromJson(fixture('album')['album'] as Map<String, dynamic>);
+    final t = a.tracks.first;
+    final back = Track.fromJson(jsonDecode(jsonEncode(t.toJson())) as Map<String, dynamic>);
+    expect(back.id, t.id);
+    expect(back.src, t.src);
+    expect(back.artwork, t.artwork);
+    expect(back.album?.name, a.name);
+    expect(back.artistNames, t.artistNames);
+  });
+
+  test('listas en la búsqueda', () {
+    final r = SearchResults.fromJson(fixture('search'));
+    expect(r.playlists, isNotEmpty);
+    expect(r.playlists.first.ownerName, isNotNull);
+  });
+
+  test('respuestas paginadas con y sin envoltorio "pagination"', () {
+    final a = parsePage({
+      'pagination': {
+        'data': [
+          {'id': 1, 'name': 'x'},
+        ],
+        'next_page': 3,
+      },
+    }, Album.fromJson);
+    expect(a.items.single.id, 1);
+    expect(a.nextPage, 3);
+  });
 }

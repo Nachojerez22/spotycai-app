@@ -19,6 +19,8 @@ class ArtistRef {
   final int id;
   final String name;
   final String? image;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'image_small': image, 'model_type': 'artist'};
 }
 
 class Genre {
@@ -74,6 +76,19 @@ class Track {
 
   String get artistNames => artists.map((a) => a.name).join(', ');
   String? get artwork => image ?? album?.image;
+  String get webUrl => 'https://play.spotycai.com/track/$id';
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'duration': durationMs,
+    'artists': [for (final a in artists) a.toJson()],
+    'src': src,
+    'image': image,
+    'number': number,
+    'model_type': 'track',
+    if (album != null) 'album': album!.toJson(),
+  };
   Duration get duration => Duration(milliseconds: durationMs);
   bool get playable => src != null;
 }
@@ -110,24 +125,36 @@ class Album {
   final List<Track> tracks;
 
   String get artistNames => artists.map((a) => a.name).join(', ');
+  String get webUrl => 'https://play.spotycai.com/album/$id';
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'image': image,
+    'artists': [for (final a in artists) a.toJson()],
+    'model_type': 'album',
+  };
 
   Album withTracks(List<Track> t) =>
       Album(id: id, name: name, artists: artists, image: image, releaseDate: releaseDate, tracks: t);
 }
 
-class Page<T> {
-  Page({required this.items, this.nextPage});
+class Paged<T> {
+  Paged({required this.items, this.nextPage});
 
   final List<T> items;
   final int? nextPage;
 }
 
-Page<T> parsePage<T>(dynamic json, T? Function(Map<String, dynamic>) f) {
-  if (json is! Map<String, dynamic>) return Page(items: []);
+Paged<T> parsePage<T>(dynamic json, T? Function(Map<String, dynamic>) f) {
+  if (json is Map<String, dynamic> && json['pagination'] is Map<String, dynamic>) {
+    json = json['pagination'];
+  }
+  if (json is! Map<String, dynamic>) return Paged(items: []);
   final data = json['data'];
   final items = data is List ? data.whereType<Map<String, dynamic>>().map(f).whereType<T>().toList() : <T>[];
   final next = json['next_page'];
-  return Page(items: items, nextPage: next is int ? next : null);
+  return Paged(items: items, nextPage: next is int ? next : null);
 }
 
 /// Elemento genérico del contenido de un canal.
@@ -160,6 +187,11 @@ class TrackItem extends ContentItem {
 class GenreItem extends ContentItem {
   GenreItem(this.genre);
   final Genre genre;
+}
+
+class PlaylistItem extends ContentItem {
+  PlaylistItem(this.playlist);
+  final Playlist playlist;
 }
 
 class ChannelItem extends ContentItem {
@@ -197,7 +229,7 @@ class Channel {
   final String name;
   final String contentModel;
   final String layout;
-  final Page<ContentItem> content;
+  final Paged<ContentItem> content;
   final String? restriction;
 }
 
@@ -227,13 +259,77 @@ class ArtistDetail {
   final ArtistRef artist;
   final List<Genre> genres;
   final List<Track> topTracks;
-  final Page<Album> albums;
+  final Paged<Album> albums;
   final List<ArtistRef> similar;
   final String? description;
 }
 
+class Playlist {
+  Playlist({
+    required this.id,
+    required this.name,
+    this.image,
+    this.isPublic = false,
+    this.ownerId,
+    this.ownerName,
+    this.description,
+  });
+
+  factory Playlist.fromJson(Map<String, dynamic> j) {
+    final editors = _list(j['editors'], ArtistRef.fromJson);
+    final owner = j['owner'];
+    return Playlist(
+      id: _int(j['id']),
+      name: j['name'] as String? ?? '',
+      image: _str(j['image']),
+      isPublic: j['public'] == true || j['public'] == 1,
+      ownerId: j['owner_id'] is int ? j['owner_id'] as int : null,
+      ownerName: owner is Map<String, dynamic>
+          ? _str(owner['name'])
+          : editors.isNotEmpty
+          ? editors.first.name
+          : null,
+      description: _str(j['description']),
+    );
+  }
+
+  final int id;
+  final String name;
+  final String? image;
+  final bool isPublic;
+  final int? ownerId;
+  final String? ownerName;
+  final String? description;
+
+  String get webUrl => 'https://play.spotycai.com/playlist/$id';
+}
+
+class User {
+  User({required this.id, required this.name, this.email, this.image});
+
+  factory User.fromJson(Map<String, dynamic> j) {
+    final email = _str(j['email']);
+    return User(
+      id: _int(j['id']),
+      name: _str(j['display_name']) ?? _str(j['name']) ?? _str(j['username']) ?? email ?? 'Usuario',
+      email: email,
+      image: _str(j['image']) ?? _str(j['avatar']),
+    );
+  }
+
+  final int id;
+  final String name;
+  final String? email;
+  final String? image;
+}
+
 class SearchResults {
-  SearchResults({required this.tracks, required this.albums, required this.artists});
+  SearchResults({
+    required this.tracks,
+    required this.albums,
+    required this.artists,
+    this.playlists = const [],
+  });
 
   factory SearchResults.fromJson(Map<String, dynamic> j) {
     final r = j['results'] as Map<String, dynamic>? ?? const {};
@@ -241,12 +337,14 @@ class SearchResults {
       tracks: parsePage(r['tracks'], Track.fromJson).items,
       albums: parsePage(r['albums'], Album.fromJson).items,
       artists: parsePage(r['artists'], ArtistRef.fromJson).items,
+      playlists: parsePage(r['playlists'], Playlist.fromJson).items,
     );
   }
 
   final List<Track> tracks;
   final List<Album> albums;
   final List<ArtistRef> artists;
+  final List<Playlist> playlists;
 
-  bool get isEmpty => tracks.isEmpty && albums.isEmpty && artists.isEmpty;
+  bool get isEmpty => tracks.isEmpty && albums.isEmpty && artists.isEmpty && playlists.isEmpty;
 }

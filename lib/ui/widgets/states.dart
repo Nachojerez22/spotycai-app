@@ -8,9 +8,10 @@ class LoadingView extends StatelessWidget {
 }
 
 class ErrorView extends StatelessWidget {
-  const ErrorView({super.key, required this.onRetry});
+  const ErrorView({super.key, required this.onRetry, this.message});
 
   final VoidCallback onRetry;
+  final String? message;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -21,7 +22,7 @@ class ErrorView extends StatelessWidget {
         children: [
           const Icon(Icons.wifi_off, size: 48, color: Colors.white54),
           const SizedBox(height: 12),
-          const Text('No se ha podido cargar. Comprueba tu conexión.', textAlign: TextAlign.center),
+          Text(message ?? 'No se ha podido cargar. Comprueba tu conexión.', textAlign: TextAlign.center),
           const SizedBox(height: 12),
           FilledButton(onPressed: onRetry, child: const Text('Reintentar')),
         ],
@@ -48,7 +49,9 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: _future,
     builder: (context, snap) {
-      if (snap.hasError) return ErrorView(onRetry: () => setState(() => _future = widget.load()));
+      if (snap.hasError) {
+        return ErrorView(onRetry: () => setState(() => _future = widget.load()), message: '${snap.error}');
+      }
       if (!snap.hasData) return const LoadingView();
       return widget.builder(context, snap.data as T);
     },
