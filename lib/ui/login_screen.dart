@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/account.dart';
 import '../api/api.dart';
+import 'widgets/logo.dart';
 
 /// Inicio de sesión y registro con la misma cuenta que la web.
 class LoginScreen extends StatefulWidget {
@@ -78,11 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Image.network(
-                'https://content-sca.s3.us-east-005.backblazeb2.com/branding-images/5c2fa29a-6968-4963-8945-1d852011a8b7.png',
-                height: 56,
-                errorBuilder: (_, _, _) => const SizedBox(height: 56),
-              ),
+              const Center(child: Logo(size: 34, tagline: true, center: true)),
               const SizedBox(height: 16),
               Text(
                 _register

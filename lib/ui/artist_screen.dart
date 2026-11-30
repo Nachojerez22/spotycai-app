@@ -139,10 +139,5 @@ class _ArtistBodyState extends State<_ArtistBody> {
     );
   }
 
-  Widget _header(String t) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Text(t, style: Theme.of(context).textTheme.titleLarge),
-    ),
-  );
+  Widget _header(String t) => SliverToBoxAdapter(child: SectionHeader(title: t));
 }

@@ -57,7 +57,8 @@ class PlayerController {
   int? get currentIndex => _ready ? _handler.currentIndex : null;
 
   /// Cambia al cambiar de pista, también con la cola recordada sin cargar.
-  Stream<Track?> get currentStream => _handler.mediaItem.map((_) => current).distinct();
+  Stream<Track?> get currentStream =>
+      _ready ? _handler.mediaItem.map((_) => current).distinct() : Stream<Track?>.value(null);
 
   Future<void> playTracks(List<Track> tracks, {int index = 0}) async {
     try {

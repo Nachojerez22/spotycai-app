@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../player/player.dart';
 import 'actions.dart';
 import 'widgets/artwork.dart';
+import 'theme.dart';
 import 'widgets/cards.dart';
 
 class PlayerScreen extends StatelessWidget {
@@ -23,21 +24,42 @@ class PlayerScreen extends StatelessWidget {
       initialData: ctl.current,
       builder: (context, snap) {
         final t = snap.data;
-        return Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.keyboard_arrow_down),
-              onPressed: () => Navigator.pop(context),
+        return DecoratedBox(
+          // Fondo: de rojo Falla a noche de Carnaval, con confeti.
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [kFallaDark, Color(0xFF3A1A4F), kNight],
+              stops: [0, 0.45, 1],
             ),
-            actions: [
-              const _SleepTimerButton(),
-              if (t != null)
-                IconButton(icon: const Icon(Icons.more_vert), onPressed: () => showTrackMenu(context, t)),
+          ),
+          child: Stack(
+            children: [
+              const Positioned.fill(child: CustomPaint(painter: ConfettiPainter(seed: 3, opacity: 0.25))),
+              Scaffold(
+                backgroundColor: Colors.transparent,
+                appBar: AppBar(
+                  backgroundColor: Colors.transparent,
+                  leading: IconButton(
+                    icon: const Icon(Icons.keyboard_arrow_down),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  actions: [
+                    const _SleepTimerButton(),
+                    if (t != null)
+                      IconButton(
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () => showTrackMenu(context, t),
+                      ),
+                  ],
+                ),
+                body: t == null
+                    ? const Center(child: Text('Nada en reproducción'))
+                    : SafeArea(child: _Body(track: t)),
+              ),
             ],
           ),
-          body: t == null
-              ? const Center(child: Text('Nada en reproducción'))
-              : SafeArea(child: _Body(track: t)),
         );
       },
     );
