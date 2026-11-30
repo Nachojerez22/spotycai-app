@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -50,8 +50,24 @@ jobs:
       - name: Compilar APK
         run: flutter build apk --release
 
+      - name: Renombrar APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk spotycai.apk
+
       - uses: actions/upload-artifact@v7
         with:
           name: spotycai-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: spotycai.apk
           retention-days: 30
+
+      # Publica el APK de main en la release "ultima", con un enlace fijo:
+      # https://github.com/Nachojerez22/spotycai-app/releases/download/ultima/spotycai.apk
+      - name: Publicar en la release "ultima"
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima --yes --cleanup-tag || true
+          gh release create ultima spotycai.apk \
+            --title "Spotycai (última versión)" \
+            --notes "APK compilado del commit ${GITHUB_SHA::7}. Instálalo en Android permitiendo orígenes desconocidos." \
+            --target "$GITHUB_SHA" --latest

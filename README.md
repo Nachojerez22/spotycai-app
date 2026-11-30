@@ -41,8 +41,10 @@ flutter run            # con un móvil Android conectado o un emulador
 flutter build apk      # APK en build/app/outputs/flutter-apk/
 ```
 
-Cada push compila un APK en GitHub Actions (pestaña **Actions** → la ejecución → **Artifacts** →
-`spotycai-apk`). Para instalarlo hay que permitir "instalar apps de origen desconocido".
+**Descarga directa de la última versión:**
+https://github.com/Nachojerez22/spotycai-app/releases/download/ultima/spotycai.apk
+
+Cada push a `main` compila el APK en GitHub Actions y lo publica en esa release. Para instalarlo hay que permitir "instalar apps de origen desconocido".
 
 ## Pendiente
 
