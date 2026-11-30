@@ -133,7 +133,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Sin Vulkan: el Vulkan por software del emulador de CI se cae al dibujar
+          # degradados y máscaras de color (en un móvil real no pasa).
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -memory 4096 -noaudio -no-boot-anim -camera-back none
           script: |
             adb logcat -c || true
             timeout 1200 flutter test integration_test/play_test.dart --reporter expanded; echo $? > test-exit.txt
