@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../api/models.dart';
@@ -9,7 +7,6 @@ import '../artist_screen.dart';
 import '../actions.dart';
 import '../channel_screen.dart';
 import '../playlist_screen.dart';
-import '../theme.dart';
 import 'artwork.dart';
 
 void openAlbum(BuildContext c, Album a) =>
@@ -53,7 +50,7 @@ class _Card extends StatelessWidget {
         child: Column(
           crossAxisAlignment: circle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
-            AspectRatio(aspectRatio: 1, child: Artwork(image, circle: circle, radius: 12)),
+            AspectRatio(aspectRatio: 1, child: Artwork(image, circle: circle)),
             const SizedBox(height: 6),
             Text(
               title,
@@ -137,142 +134,40 @@ class GenreCard extends StatelessWidget {
   final Genre genre;
 
   @override
-  Widget build(BuildContext context) {
-    final color = modalidadColor(genre.name);
-    return InkWell(
-      onTap: () => openGenre(context, genre),
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: Stack(
-            fit: StackFit.passthrough,
-            children: [
-              AspectRatio(aspectRatio: 1, child: Artwork(genre.image, radius: 0)),
-              // Velo con el color de la modalidad.
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [color.withValues(alpha: 0.15), color.withValues(alpha: 0.55), Colors.black87],
-                    ),
-                  ),
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => openGenre(context, genre),
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(
+      padding: const EdgeInsets.all(4),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          AspectRatio(aspectRatio: 1, child: Artwork(genre.image, radius: 8)),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black87],
                 ),
               ),
-              Positioned(top: 0, left: 0, right: 0, child: Container(height: 5, color: color)),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 10,
-                child: Text(
-                  genre.displayName,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: kCream,
-                    shadows: const [Shadow(blurRadius: 6, color: Colors.black54)],
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 10,
+            child: Text(
+              genre.displayName,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-/// Título de sección con una serpentina debajo.
-class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.onSeeAll, this.color = kGold});
-
-  final String title;
-  final VoidCallback? onSeeAll;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 20, 8, 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 4),
-              CustomPaint(size: const Size(46, 8), painter: _StreamerPainter(color)),
-            ],
-          ),
-        ),
-        if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: const Text('Ver todo')),
-      ],
     ),
   );
-}
-
-class _StreamerPainter extends CustomPainter {
-  _StreamerPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Path()..moveTo(0, size.height / 2);
-    const waves = 3;
-    final w = size.width / waves;
-    for (var i = 0; i < waves; i++) {
-      p.relativeQuadraticBezierTo(w / 4, -size.height / 2, w / 2, 0);
-      p.relativeQuadraticBezierTo(w / 4, size.height / 2, w / 2, 0);
-    }
-    canvas.drawPath(
-      p,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_StreamerPainter old) => old.color != color;
-}
-
-/// Confeti y serpentinas para los fondos de los carteles.
-class ConfettiPainter extends CustomPainter {
-  const ConfettiPainter({this.seed = 7, this.opacity = 0.55});
-
-  final int seed;
-  final double opacity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rnd = math.Random(seed);
-    const colors = [kGold, kCaleta, kConfetti, kCream];
-    final count = (size.width * size.height / 2200).clamp(8, 60).round();
-    for (var i = 0; i < count; i++) {
-      final paint = Paint()
-        ..color = colors[i % colors.length].withValues(alpha: opacity * (0.5 + rnd.nextDouble() / 2));
-      final c = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
-      canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(rnd.nextDouble() * math.pi);
-      if (i.isEven) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTWH(-3.5, -1.8, 7, 3.6), const Radius.circular(1)),
-          paint,
-        );
-      } else {
-        canvas.drawCircle(Offset.zero, 2.2, paint);
-      }
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(ConfettiPainter old) => old.seed != seed || old.opacity != opacity;
 }
 
 String formatDuration(Duration d) {
@@ -385,7 +280,15 @@ class Section extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SectionHeader(title: title, onSeeAll: onSeeAll),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+            if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: const Text('Ver todo')),
+          ],
+        ),
+      ),
       SizedBox(
         // Carátula + 2 líneas de título + subtítulo + márgenes.
         height: itemWidth + 84,

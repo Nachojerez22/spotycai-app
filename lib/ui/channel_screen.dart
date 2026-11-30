@@ -128,7 +128,10 @@ class _ChannelScreenState extends State<ChannelScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(title: sub.name, onSeeAll: () => openChannel(context, sub)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(sub.name, style: Theme.of(context).textTheme.titleLarge),
+          ),
           for (var i = 0; i < tracks.length && i < 10; i++) TrackTile(tracks: tracks, index: i),
         ],
       );

@@ -83,7 +83,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   if (r.albums.isNotEmpty)
                     Section(title: 'Discos', children: [for (final a in r.albums) AlbumCard(a)]),
                   if (r.tracks.isNotEmpty) ...[
-                    const SectionHeader(title: 'Pistas'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                      child: Text('Pistas', style: Theme.of(context).textTheme.titleLarge),
+                    ),
                     for (var i = 0; i < r.tracks.length; i++) TrackTile(tracks: r.tracks, index: i),
                   ],
                   const SizedBox(height: 24),
