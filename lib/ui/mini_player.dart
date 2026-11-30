@@ -20,7 +20,6 @@ class MiniPlayer extends StatelessWidget {
         if (t == null) return const SizedBox.shrink();
         return Material(
           color: kNightElevated,
-          shape: const Border(top: BorderSide(color: Color(0x55F2B33D))),
           child: InkWell(
             onTap: () => PlayerScreen.open(context),
             child: Column(
