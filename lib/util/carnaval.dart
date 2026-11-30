@@ -23,27 +23,31 @@ DateTime easterSunday(int year) {
 /// Domingo de Carnaval: siete semanas antes de Pascua.
 DateTime carnavalSunday(int year) => easterSunday(year).subtract(const Duration(days: 49));
 
+/// Viernes de Carnaval (la Final del Concurso en el Falla): dos días antes
+/// del domingo de Carnaval. Es el día al que cuenta atrás la app.
+DateTime carnavalFriday(int year) => carnavalSunday(year).subtract(const Duration(days: 2));
+
 /// Estado del Carnaval respecto a [now].
 class CarnavalStatus {
-  CarnavalStatus._(this.sunday, this.daysLeft, this.isNow);
+  CarnavalStatus._(this.friday, this.daysLeft, this.isNow);
 
-  /// Días de fiesta en la calle: del jueves anterior al domingo de Piñata.
+  /// Cuenta atrás hasta el viernes de Carnaval. Del viernes al domingo de
+  /// Piñata (nueve días) se considera que ya es Carnaval.
   factory CarnavalStatus.at(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     for (final year in [today.year, today.year + 1]) {
-      final sunday = carnavalSunday(year);
-      final start = sunday.subtract(const Duration(days: 3));
-      final end = sunday.add(const Duration(days: 7));
+      final friday = carnavalFriday(year);
+      final end = carnavalSunday(year).add(const Duration(days: 7));
       if (!today.isAfter(end)) {
-        final isNow = !today.isBefore(start);
-        return CarnavalStatus._(sunday, isNow ? 0 : sunday.difference(today).inDays, isNow);
+        final isNow = !today.isBefore(friday);
+        return CarnavalStatus._(friday, isNow ? 0 : friday.difference(today).inDays, isNow);
       }
     }
-    final sunday = carnavalSunday(today.year + 1);
-    return CarnavalStatus._(sunday, sunday.difference(today).inDays, false);
+    final friday = carnavalFriday(today.year + 1);
+    return CarnavalStatus._(friday, friday.difference(today).inDays, false);
   }
 
-  final DateTime sunday;
+  final DateTime friday;
   final int daysLeft;
   final bool isNow;
 }

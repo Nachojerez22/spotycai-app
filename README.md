@@ -10,7 +10,7 @@ Temática del Carnaval de Cádiz: fondo de noche de Carnaval, dorado de la cúpu
 del Gran Teatro Falla y turquesa de La Caleta, con confeti y serpentinas. El logo es un antifaz con
 un "play" en el ojo (`assets/images/generate_logo.py` genera los SVG; los iconos de Android salen de
 ahí; el logo de dentro de la app es `logo_mark.png`). Títulos en Lilita One (licencia OFL). Cada modalidad tiene su color y el inicio muestra la
-cuenta atrás para el domingo de Carnaval.
+cuenta atrás para el viernes de Carnaval.
 
 ## Qué hace
 

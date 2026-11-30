@@ -106,13 +106,13 @@ class _CarnavalBanner extends StatelessWidget {
     final title = status.isNow
         ? '¡Ya es Carnaval en Cádiz!'
         : status.daysLeft == 1
-        ? '¡Mañana es domingo de Carnaval!'
+        ? '¡Mañana es viernes de Carnaval!'
         : 'Faltan ${status.daysLeft} días';
     final subtitle = status.isNow
         ? 'Que no pare la copla: ponte lo más escuchado.'
         : status.daysLeft == 1
         ? 'Calienta la voz con lo más escuchado.'
-        : 'para el domingo de Carnaval. Mientras, a ensayar.';
+        : 'para el viernes de Carnaval. Mientras, a ensayar.';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: DecoratedBox(
