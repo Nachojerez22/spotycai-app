@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme.dart';
 
@@ -10,8 +9,14 @@ class LogoMark extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) =>
-      SvgPicture.asset('assets/images/logo_mark.svg', height: height, semanticsLabel: 'Spotycai');
+  // PNG y no SVG: dibujar el SVG con degradados (flutter_svg) tumbaba el
+  // emulador de Android de las pruebas.
+  Widget build(BuildContext context) => Image.asset(
+    'assets/images/logo_mark.png',
+    height: height,
+    filterQuality: FilterQuality.medium,
+    semanticLabel: 'Spotycai',
+  );
 }
 
 /// Logo completo: antifaz + "Spotycai" (+ lema opcional).

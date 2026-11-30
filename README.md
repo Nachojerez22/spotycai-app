@@ -9,7 +9,7 @@ App nativa (Flutter) de [play.spotycai.com](https://play.spotycai.com): las copl
 Temática del Carnaval de Cádiz: fondo de noche de Carnaval, dorado de la cúpula de la Catedral, rojo
 del Gran Teatro Falla y turquesa de La Caleta, con confeti y serpentinas. El logo es un antifaz con
 un "play" en el ojo (`assets/images/generate_logo.py` genera los SVG; los iconos de Android salen de
-ahí). Títulos en Lilita One (licencia OFL). Cada modalidad tiene su color y el inicio muestra la
+ahí; el logo de dentro de la app es `logo_mark.png`). Títulos en Lilita One (licencia OFL). Cada modalidad tiene su color y el inicio muestra la
 cuenta atrás para el domingo de Carnaval.
 
 ## Qué hace

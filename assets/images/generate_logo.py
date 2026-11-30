@@ -1,4 +1,6 @@
 # Genera las piezas del logo (antifaz de carnaval con un "play" en un ojo).
+# Los PNG (iconos de Android y assets/images/logo_mark.png) se renderizan desde
+# estos SVG con un navegador (Chromium) a cada tamaño.
 MASK = ("M16,36 C24,37 30,38 38,40 C44,41.5 49,44 54,44 C59,44 64,41.5 70,40 "
         "C78,38 84,37 92,36 C90,50 82,66 70,67 C62,68 58,62 54,62 "
         "C50,62 46,68 38,67 C26,66 18,50 16,36 Z")
