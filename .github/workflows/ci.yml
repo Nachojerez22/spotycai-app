@@ -71,6 +71,15 @@ jobs:
       - name: Renombrar APK
         run: cp build/app/outputs/flutter-apk/app-release.apk spotycai.apk
 
+      # La compilación release elimina los recursos que solo se usan por su
+      # nombre. Si falta el icono de la notificación, la app se cierra al
+      # reproducir.
+      - name: Comprobar recursos del APK
+        run: |
+          for r in ic_stat_music automotive_app_desc; do
+            unzip -p spotycai.apk resources.arsc | grep -aq "$r" || { echo "::error::Falta el recurso $r en el APK"; exit 1; }
+          done
+
       - uses: actions/upload-artifact@v7
         with:
           name: spotycai-apk
@@ -89,3 +98,43 @@ jobs:
             --title "Spotycai (última versión)" \
             --notes "APK compilado del commit ${GITHUB_SHA::7}. Instálalo en Android permitiendo orígenes desconocidos." \
             --target "$GITHUB_SHA" --latest
+
+  emulator:
+    name: Prueba en emulador Android (reproducir)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Reproducir en el emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb logcat -c || true
+            flutter test integration_test/play_test.dart --reporter expanded || (adb logcat -d | grep -iE 'AndroidRuntime|FATAL|audio_service|spotycai' | tail -150; exit 1)
+

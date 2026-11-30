@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recursos que se usan solo por su nombre (el servicio de audio busca el
+     icono de la notificación con getIdentifier). Sin esto, la compilación
+     release los elimina y la app se cierra al empezar a reproducir. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_music,@xml/automotive_app_desc" />
