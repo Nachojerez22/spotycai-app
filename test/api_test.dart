@@ -87,12 +87,12 @@ void main() {
     );
   });
 
-  test('401 con sesión avisa para cerrar la sesión', () async {
+  test('401 con sesión al guardar algo avisa para cerrar la sesión', () async {
     final (api, _) = make(401, {'message': ''});
     api.token = 'caducado';
     var avisado = false;
     api.onUnauthorized = () => avisado = true;
-    await expectLater(api.likedTracks(), throwsA(isA<ApiException>()));
+    await expectLater(api.addToLibrary('track', 1), throwsA(isA<ApiException>()));
     expect(avisado, isTrue);
   });
 
@@ -146,5 +146,39 @@ void main() {
     expect(a.lastBody, {
       'ids': [1, 2],
     });
+  });
+
+  test('login: token dentro de bootstrapData codificado como texto', () async {
+    final (api, _) = make(200, {
+      'status': 'success',
+      'bootstrapData': jsonEncode({
+        'user': {'id': 3, 'email': 'a@b.es', 'access_token': '3|xyz'},
+        'settings': {},
+      }),
+    });
+    final s = await api.login('a@b.es', 'x');
+    expect(s.token, '3|xyz');
+    expect(s.user.id, 3);
+  });
+
+  test('login: token en la raíz y usuario aparte', () async {
+    final (api, _) = make(200, {
+      'access_token': '4|t',
+      'data': {
+        'user': {'id': 4, 'name': 'Luis'},
+      },
+    });
+    final s = await api.login('a@b.es', 'x');
+    expect(s.token, '4|t');
+    expect(s.user.name, 'Luis');
+  });
+
+  test('un 401 en una lectura no cierra la sesión', () async {
+    final (api, _) = make(401, {'message': ''});
+    api.token = 't';
+    var cerrada = false;
+    api.onUnauthorized = () => cerrada = true;
+    await expectLater(api.account(), throwsA(isA<ApiException>()));
+    expect(cerrada, isFalse);
   });
 }

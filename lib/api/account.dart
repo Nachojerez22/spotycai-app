@@ -95,9 +95,13 @@ class Account extends ChangeNotifier {
   Future<void> _start(Session s) async {
     _api.token = s.token;
     _user = s.user;
-    await _storage.write(key: _tokenKey, value: s.token);
-    await _saveUser();
     notifyListeners();
+    // Si el almacenamiento cifrado falla, la sesión sigue abierta en esta
+    // ejecución aunque no se recuerde al cerrar la app.
+    try {
+      await _storage.write(key: _tokenKey, value: s.token);
+      await _saveUser();
+    } catch (_) {}
     try {
       await refresh();
     } catch (_) {}
@@ -106,10 +110,12 @@ class Account extends ChangeNotifier {
   Future<void> _saveUser() async {
     final u = _user;
     if (u == null) return;
-    await _storage.write(
-      key: _userKey,
-      value: jsonEncode({'id': u.id, 'name': u.name, 'email': u.email, 'image': u.image}),
-    );
+    try {
+      await _storage.write(
+        key: _userKey,
+        value: jsonEncode({'id': u.id, 'name': u.name, 'email': u.email, 'image': u.image}),
+      );
+    } catch (_) {}
   }
 
   Future<void> logout() async {
@@ -117,8 +123,10 @@ class Account extends ChangeNotifier {
     _user = null;
     _likes = {};
     notifyListeners();
-    await _storage.delete(key: _tokenKey);
-    await _storage.delete(key: _userKey);
+    try {
+      await _storage.delete(key: _tokenKey);
+      await _storage.delete(key: _userKey);
+    } catch (_) {}
   }
 
   bool isLiked(String type, int id) => _likes.contains('$type:$id');

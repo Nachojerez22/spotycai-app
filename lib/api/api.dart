@@ -118,11 +118,11 @@ class SpotycaiApi {
             ? body['message'] as String
             : null;
       }
-      if (status == 401 && token != null) onUnauthorized?.call();
+      if (status == 401 && token != null && method != 'GET') onUnauthorized?.call();
       throw ApiException(
         msg ??
             switch (status) {
-              null => 'No hay conexión. Comprueba tu Internet.',
+              null => 'No hay conexión. Comprueba tu Internet (${e.type.name}).',
               401 => 'Tienes que iniciar sesión.',
               403 => 'No tienes permiso para hacer esto.',
               404 => 'No se ha encontrado.',
@@ -205,13 +205,51 @@ class SpotycaiApi {
     }
   }
 
+  /// Busca el token y el usuario en la respuesta. Según la versión de
+  /// BeMusic vienen en `user.access_token`, en la raíz o dentro de
+  /// `bootstrapData` (un JSON codificado como texto).
   Session _session(Map<String, dynamic> j) {
-    final user = j['user'];
-    final t = (user is Map ? user['access_token'] : null) ?? j['access_token'] ?? j['token'];
-    if (user is! Map<String, dynamic> || t is! String || t.isEmpty) {
-      throw ApiException('El servidor no ha devuelto una sesión válida.');
+    String? token;
+    Map<String, dynamic>? user;
+    void visit(dynamic node, int depth) {
+      if (depth > 6) return;
+      if (node is String && node.length > 1 && (node.startsWith('{') || node.startsWith('['))) {
+        try {
+          visit(jsonDecode(node), depth + 1);
+        } catch (_) {}
+        return;
+      }
+      if (node is Map) {
+        final t = node['access_token'] ?? node['plainTextToken'];
+        if (token == null && t is String && t.isNotEmpty) token = t;
+        final u = node['user'];
+        if (user == null && u is Map<String, dynamic> && u['id'] != null) {
+          user = u;
+          final ut = u['access_token'];
+          if (ut is String && ut.isNotEmpty) token = ut;
+        }
+        for (final v in node.values) {
+          visit(v, depth + 1);
+        }
+      } else if (node is List) {
+        for (final v in node) {
+          visit(v, depth + 1);
+        }
+      }
     }
-    return Session(token: t, user: User.fromJson(user));
+
+    visit(j, 0);
+    final t = token;
+    if (t == null) {
+      throw ApiException(
+        'El servidor no ha devuelto una sesión válida '
+        '(respuesta: ${j.keys.take(6).join(', ')}).',
+      );
+    }
+    return Session(
+      token: t,
+      user: user != null ? User.fromJson(user!) : User(id: 0, name: 'Usuario'),
+    );
   }
 
   /// Usuario actual y sus "me gusta" (los mismos datos con los que arranca la web).
