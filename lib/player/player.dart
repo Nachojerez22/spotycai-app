@@ -49,11 +49,15 @@ class PlayerController {
 
   Track? get current {
     if (!_ready) return null;
-    final i = player.currentIndex;
+    final i = _handler.currentIndex;
     return i != null && i < queue.length ? queue[i] : null;
   }
 
-  Stream<Track?> get currentStream => player.currentIndexStream.map((_) => current);
+  /// Índice de la pista actual en [queue] (también con la cola sin cargar).
+  int? get currentIndex => _ready ? _handler.currentIndex : null;
+
+  /// Cambia al cambiar de pista, también con la cola recordada sin cargar.
+  Stream<Track?> get currentStream => _handler.mediaItem.map((_) => current).distinct();
 
   Future<void> playTracks(List<Track> tracks, {int index = 0}) async {
     try {
@@ -134,6 +138,10 @@ class PlayerController {
     } catch (_) {}
   }
 
+  /// Simula la cola recordada al abrir la app (para las pruebas).
+  @visibleForTesting
+  void debugRestore(List<Track> tracks, {int index = 0}) => _handler.restore(tracks, index: index);
+
   Future<void> _restore() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -142,11 +150,10 @@ class PlayerController {
       final j = jsonDecode(raw) as Map<String, dynamic>;
       final tracks = (j['tracks'] as List).whereType<Map<String, dynamic>>().map(Track.fromJson).toList();
       if (tracks.isEmpty) return;
-      await _handler.playTracks(
+      _handler.restore(
         tracks,
         index: (j['index'] as int? ?? 0).clamp(0, tracks.length - 1),
         position: Duration(milliseconds: j['position'] as int? ?? 0),
-        autoplay: false,
       );
     } catch (_) {}
   }

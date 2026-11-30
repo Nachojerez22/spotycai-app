@@ -269,7 +269,9 @@ class _Controls extends StatelessWidget {
           builder: (_, _) => IconButton(
             iconSize: 40,
             icon: const Icon(Icons.skip_next),
-            onPressed: p.hasNext ? ctl.next : null,
+            onPressed: (ctl.currentIndex ?? 0) < ctl.queue.length - 1 || p.loopMode == LoopMode.all
+                ? ctl.next
+                : null,
           ),
         ),
         StreamBuilder<LoopMode>(
@@ -306,7 +308,7 @@ class _QueueSheet extends StatelessWidget {
       builder: (context, scroll) => StreamBuilder<SequenceState?>(
         stream: ctl.player.sequenceStateStream,
         builder: (context, snap) {
-          final current = ctl.player.currentIndex;
+          final current = ctl.currentIndex;
           final queue = ctl.queue;
           return ListView.builder(
             controller: scroll,

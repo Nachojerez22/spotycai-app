@@ -106,33 +106,55 @@ class SpotycaiAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandl
 
   // ------------------------------------------------------------------ Cola
 
-  Future<void> playTracks(
-    List<Track> tracks, {
-    int index = 0,
-    Duration position = Duration.zero,
-    bool autoplay = true,
-  }) async {
+  /// Cola recordada de la última vez, que aún no se ha cargado en el
+  /// reproductor: se carga al pulsar play. (Prepararla sin cargar con
+  /// `preload: false` hacía que el primer play no sonara.)
+  ({int index, Duration position})? _pending;
+
+  Future<void> playTracks(List<Track> tracks, {int index = 0}) async {
     final playable = tracks.where((t) => t.playable).toList();
     if (playable.isEmpty) return;
     var start = index < tracks.length ? playable.indexOf(tracks[index]) : 0;
     if (start < 0) start = 0;
+    _pending = null;
     _tracks = playable;
     queue.add([for (final t in playable) toMediaItem(t)]);
     mediaItem.add(queue.value[start]);
     await player.setShuffleModeEnabled(false);
+    await player.setAudioSources([for (final t in playable) _source(t)], initialIndex: start);
+    _startPlaying();
+  }
+
+  /// Muestra la última cola (mini reproductor, notificación) sin cargarla.
+  void restore(List<Track> tracks, {int index = 0, Duration position = Duration.zero}) {
+    final playable = tracks.where((t) => t.playable).toList();
+    if (playable.isEmpty) return;
+    final i = index.clamp(0, playable.length - 1);
+    _tracks = playable;
+    _pending = (index: i, position: position);
+    queue.add([for (final t in playable) toMediaItem(t)]);
+    mediaItem.add(queue.value[i]);
+  }
+
+  /// Índice de la pista actual, también cuando la cola está sin cargar.
+  int? get currentIndex => _pending?.index ?? player.currentIndex;
+
+  Future<void> _loadPending() async {
+    final p = _pending;
+    if (p == null) return;
+    _pending = null;
     await player.setAudioSources(
-      [for (final t in playable) _source(t)],
-      preload: autoplay,
-      initialIndex: start,
-      initialPosition: position,
+      [for (final t in _tracks) _source(t)],
+      initialIndex: p.index,
+      initialPosition: p.position,
     );
-    if (autoplay) _startPlaying();
   }
 
   Future<void> addTracks(List<Track> tracks, {bool next = false}) async {
     final add = tracks.where((t) => t.playable).toList();
     if (add.isEmpty) return;
     if (_tracks.isEmpty) return playTracks(add);
+    await _loadPending();
     var at = next ? (player.currentIndex ?? -1) + 1 : _tracks.length;
     for (final t in add) {
       _tracks.insert(at, t);
@@ -145,13 +167,17 @@ class SpotycaiAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandl
 
   Future<void> removeAt(int index) async {
     if (index < 0 || index >= _tracks.length) return;
+    await _loadPending();
     _tracks = [..._tracks]..removeAt(index);
     await player.removeAudioSourceAt(index);
     queue.add([for (final t in _tracks) toMediaItem(t)]);
   }
 
   @override
-  Future<void> play() async => _startPlaying();
+  Future<void> play() async {
+    await _loadPending();
+    _startPlaying();
+  }
 
   /// `AudioPlayer.play()` no termina hasta que se pausa o acaba la cola, así
   /// que no se espera: si se esperara, lo que viene detrás (activar el
@@ -173,10 +199,22 @@ class SpotycaiAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandl
   Future<void> seek(Duration position) => player.seek(position);
 
   @override
-  Future<void> skipToNext() => player.seekToNext();
+  Future<void> skipToNext() async {
+    final p = _pending;
+    if (p != null) {
+      if (p.index < _tracks.length - 1) await skipToQueueItem(p.index + 1);
+      return;
+    }
+    await player.seekToNext();
+  }
 
   @override
   Future<void> skipToPrevious() async {
+    final p = _pending;
+    if (p != null) {
+      await skipToQueueItem(p.index > 0 ? p.index - 1 : 0);
+      return;
+    }
     if (player.position > const Duration(seconds: 3) || !player.hasPrevious) {
       await player.seek(Duration.zero);
     } else {
@@ -187,12 +225,18 @@ class SpotycaiAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandl
   @override
   Future<void> skipToQueueItem(int index) async {
     if (index < 0 || index >= _tracks.length) return;
+    if (_pending != null) {
+      _pending = (index: index, position: Duration.zero);
+      mediaItem.add(queue.value[index]);
+      return play();
+    }
     await player.seek(Duration.zero, index: index);
     _startPlaying();
   }
 
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
+    await _loadPending();
     final enable = shuffleMode != AudioServiceShuffleMode.none;
     if (enable) await player.shuffle();
     await player.setShuffleModeEnabled(enable);

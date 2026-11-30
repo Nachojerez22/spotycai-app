@@ -27,6 +27,18 @@ void main() {
     expect(album.tracks, isNotEmpty);
 
     final ctl = PlayerController.instance;
+
+    // 1) Cola recordada de la última vez: UN solo toque en play debe sonar.
+    ctl.debugRestore(album.tracks, index: 2);
+    expect(ctl.current?.id, album.tracks[2].id);
+    await ctl.togglePlay().timeout(const Duration(seconds: 60));
+    await waitFor(tester, () => ctl.player.position > const Duration(seconds: 2), seconds: 120);
+    expect(ctl.player.playing, isTrue, reason: 'un solo toque en play tras abrir la app');
+    expect(ctl.player.position, greaterThan(const Duration(seconds: 2)));
+    expect(ctl.current?.id, album.tracks[2].id);
+    await ctl.player.pause();
+
+    // 2) Elegir un disco y pulsar una pista: un toque.
     // playTracks debe volver enseguida (no al acabar el disco), o el
     // aleatorio y Android Auto se quedarían esperando.
     await ctl.playTracks(album.tracks).timeout(const Duration(seconds: 60));
