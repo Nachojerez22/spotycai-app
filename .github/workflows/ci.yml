@@ -135,14 +135,18 @@ jobs:
           disable-animations: true
           # Sin Vulkan: el Vulkan por software del emulador de CI se cae al dibujar
           # degradados y máscaras de color (en un móvil real no pasa).
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -memory 4096 -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none
           script: |
             adb logcat -c || true
+            nohup sh -c 'adb logcat -v time > logcat-live.txt 2>&1' > /dev/null 2>&1 &
+            nohup sh -c 'while true; do date +%T; free -m | sed -n 2p; ps -eo rss,comm --sort=-rss | head -3; sleep 5; done > host-mem.txt 2>&1' > /dev/null 2>&1 &
             timeout 1200 flutter test integration_test/play_test.dart --reporter expanded; echo $? > test-exit.txt
             timeout 60 adb logcat -d -b crash > logcat-crash.txt || true
             timeout 60 adb logcat -d > logcat.txt || true
             echo "== Cierres de la app (buffer crash) =="; tail -80 logcat-crash.txt || true
-            echo "== Errores =="; grep -E ' E |FATAL|AndroidRuntime' logcat.txt | grep -iE 'spotycai|AndroidRuntime|FATAL|flutter|audio' | tail -80 || true
+            echo "== Errores =="; grep -E ' E |FATAL|AndroidRuntime' logcat.txt logcat-live.txt | grep -iE 'spotycai|AndroidRuntime|FATAL|flutter|audio' | tail -80 || true
+            echo "== Últimas líneas del registro en directo =="; tail -120 logcat-live.txt || true
+            echo "== Memoria del servidor =="; tail -40 host-mem.txt || true
             exit $(cat test-exit.txt)
 
       - name: Guardar el registro del emulador
@@ -153,6 +157,8 @@ jobs:
           path: |
             logcat.txt
             logcat-crash.txt
+            logcat-live.txt
+            host-mem.txt
           if-no-files-found: ignore
           retention-days: 7
 
