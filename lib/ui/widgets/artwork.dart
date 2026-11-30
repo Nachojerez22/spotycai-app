@@ -26,9 +26,6 @@ class Artwork extends StatelessWidget {
       ),
       child: const Icon(Icons.music_note, color: Colors.white38),
     );
-        },
-      ),
-    );
     final image = url == null
         ? placeholder
         : CachedNetworkImage(
