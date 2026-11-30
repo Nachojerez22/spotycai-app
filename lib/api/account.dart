@@ -1,53 +1,56 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'models.dart';
 
-/// Sesión del usuario y sus "me gusta". El token se guarda cifrado en el
-/// dispositivo, así que la sesión se mantiene al cerrar la app.
+/// Sesión del usuario y sus "me gusta".
+///
+/// La sesión es la misma cookie que usa la web (se guarda en el dispositivo
+/// con "recordarme"), así que sigue abierta al cerrar la app. Aquí solo se
+/// recuerda el usuario para mostrarlo sin esperar a la red.
 class Account extends ChangeNotifier {
   Account._();
 
   static final instance = Account._();
-  static const _tokenKey = 'auth_token';
   static const _userKey = 'auth_user';
 
-  final _storage = const FlutterSecureStorage();
-  final _api = SpotycaiApi.instance;
+  SpotycaiApi get _api => SpotycaiApi.instance;
 
   User? _user;
   Set<String> _likes = {};
 
   User? get user => _user;
-  bool get loggedIn => _api.token != null;
+  bool get loggedIn => _user != null;
 
   Future<void> init() async {
-    // El servidor rechaza el token (caducado o revocado): se cierra la sesión.
-    _api.onUnauthorized = () => logout();
+    // El servidor rechaza la sesión al guardar algo: se considera cerrada.
+    _api.onUnauthorized = _clear;
     try {
-      final t = await _storage.read(key: _tokenKey);
-      if (t == null) return;
-      _api.token = t;
-      final u = await _storage.read(key: _userKey);
-      if (u != null) _user = User.fromJson(jsonDecode(u) as Map<String, dynamic>);
+      final prefs = await SharedPreferences.getInstance();
+      final u = prefs.getString(_userKey);
+      if (u == null) return;
+      _user = User.fromJson(jsonDecode(u) as Map<String, dynamic>);
       notifyListeners();
       await refresh();
     } catch (_) {
-      // Sin conexión: se mantiene la sesión guardada.
+      // Sin conexión: se mantiene la sesión recordada.
     }
   }
 
-  /// Actualiza el usuario y sus "me gusta" desde el servidor.
+  /// Comprueba la sesión y actualiza el usuario y sus "me gusta".
   Future<void> refresh() async {
     if (!loggedIn) return;
     final data = await _api.account();
-    if (data.user != null) {
-      _user = data.user;
-      await _saveUser();
+    if (data.user == null) {
+      // La web ya no reconoce la sesión (caducada o cerrada en otro sitio).
+      await _clear();
+      return;
     }
+    _user = data.user;
+    await _saveUser();
     _likes = data.likes;
     notifyListeners();
     if (_likes.isEmpty) await _loadLikesFromLibrary();
@@ -80,28 +83,22 @@ class Account extends ChangeNotifier {
   }
 
   Future<void> login(String email, String password) async {
-    final s = await _api.login(email, password);
-    await _start(s);
+    final u = await _api.login(email, password);
+    await _start(u);
   }
 
   /// true si la cuenta queda abierta; false si hay que confirmar el correo.
   Future<bool> register(String email, String password) async {
-    final s = await _api.register(email, password);
-    if (s == null) return false;
-    await _start(s);
+    final u = await _api.register(email, password);
+    if (u == null) return false;
+    await _start(u);
     return true;
   }
 
-  Future<void> _start(Session s) async {
-    _api.token = s.token;
-    _user = s.user;
+  Future<void> _start(User u) async {
+    _user = u;
     notifyListeners();
-    // Si el almacenamiento cifrado falla, la sesión sigue abierta en esta
-    // ejecución aunque no se recuerde al cerrar la app.
-    try {
-      await _storage.write(key: _tokenKey, value: s.token);
-      await _saveUser();
-    } catch (_) {}
+    await _saveUser();
     try {
       await refresh();
     } catch (_) {}
@@ -111,21 +108,26 @@ class Account extends ChangeNotifier {
     final u = _user;
     if (u == null) return;
     try {
-      await _storage.write(
-        key: _userKey,
-        value: jsonEncode({'id': u.id, 'name': u.name, 'email': u.email, 'image': u.image}),
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _userKey,
+        jsonEncode({'id': u.id, 'name': u.name, 'email': u.email, 'image': u.image}),
       );
     } catch (_) {}
   }
 
   Future<void> logout() async {
-    _api.token = null;
+    await _api.logout();
+    await _clear();
+  }
+
+  Future<void> _clear() async {
     _user = null;
     _likes = {};
     notifyListeners();
     try {
-      await _storage.delete(key: _tokenKey);
-      await _storage.delete(key: _userKey);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_userKey);
     } catch (_) {}
   }
 

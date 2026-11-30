@@ -8,7 +8,7 @@ App nativa (Flutter) de [play.spotycai.com](https://play.spotycai.com): las copl
 - **Modalidades:** chirigotas, comparsas, coros, cuartetos... y dentro de cada una sus autores, discos y pistas.
 - **Autores:** listado completo con su ficha (pistas populares, discos, autores similares).
 - **Buscar:** autores, discos, listas y pistas.
-- **Cuenta:** inicio de sesión y registro con la misma cuenta de la web (el token se guarda cifrado).
+- **Cuenta:** inicio de sesión y registro con la misma cuenta de la web (la sesión se recuerda).
 - **Biblioteca:** Me gusta, listas propias (crear, borrar, añadir y quitar pistas), discos y autores guardados.
 - **Reproductor:** cola (reproducir a continuación, añadir, quitar), aleatorio, repetir, temporizador para
   dormir, compartir y recuerda lo último que sonaba al volver a abrir la app.
@@ -37,15 +37,17 @@ sin hacer nada más.
 | Disco | `albums/{id}` |
 | Autor | `artists/{id}` y `artists/{id}/albums?page=N` |
 | Búsqueda | `search?query=...` |
-| Inicio de sesión / registro | `POST auth/login`, `POST auth/register` (con `token_name`) |
+| Inicio de sesión / registro | `POST /auth/login`, `POST /auth/register` (formulario de la web, con cookie CSRF) |
 | Usuario y "me gusta" | `bootstrap-data` |
 | Biblioteca | `users/me/liked-tracks`, `liked-albums`, `liked-artists`, `users/me/playlists` |
 | Me gusta | `POST users/me/add-to-library` / `remove-from-library` |
 | Listas | `playlists/{id}/tracks`, `POST playlists`, `POST playlists/{id}/tracks/add` / `remove` |
 
-La API acepta invitados porque Laravel Sanctum trata como "de la propia web" las lecturas con
-`Referer: https://play.spotycai.com/`. Con sesión se usa un token personal (`Authorization: Bearer`)
-y no se envía el Referer: si se enviara, Sanctum pediría el token CSRF de la web (error 419). Si en el panel de BeMusic se cambia el dominio o se exige
+La app habla con el servidor igual que la web (Laravel Sanctum en modo "stateful"): todas las
+peticiones llevan `Referer: https://play.spotycai.com/` y las cookies de sesión (guardadas en el
+móvil con "recordarme"), y las que modifican algo llevan el token CSRF de la cookie `XSRF-TOKEN`
+(se obtiene de `/sanctum/csrf-cookie`). No se usan tokens `Authorization: Bearer`: el servidor los
+rechazaba (todas las peticiones con sesión daban 401). Si en el panel de BeMusic se cambia el dominio o se exige
 iniciar sesión para escuchar, habrá que ajustar `lib/api/api.dart`.
 
 Los MP3 y las carátulas se sirven directamente desde Backblaze B2.

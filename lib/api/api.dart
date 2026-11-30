@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
+import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
 
@@ -17,14 +20,6 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Resultado del inicio de sesión: token + usuario.
-class Session {
-  Session({required this.token, required this.user});
-
-  final String token;
-  final User user;
-}
-
 /// Datos de la cuenta que devuelve `bootstrap-data`.
 class AccountData {
   AccountData({this.user, this.likes = const {}});
@@ -37,13 +32,17 @@ class AccountData {
 
 /// Cliente de la API de Spotycai (BeMusic).
 ///
-/// - Como invitado, la web usa Laravel Sanctum en modo "stateful": se aceptan
-///   las peticiones de lectura que llevan como Referer el dominio de la web.
-/// - Con sesión iniciada se usa un token personal (`Authorization: Bearer`),
-///   que es lo que BeMusic ofrece a las apps móviles (`token_name`). En ese
-///   caso NO se envía el Referer, o Sanctum exigiría el token CSRF de la web.
+/// Funciona exactamente igual que la web (Laravel Sanctum en modo "stateful"):
+/// - Todas las peticiones llevan como Referer el dominio de la web y las
+///   cookies de la sesión, que se guardan en el dispositivo.
+/// - Las que modifican algo (POST/DELETE) llevan además el token CSRF que la
+///   web deja en la cookie `XSRF-TOKEN`.
+/// - Se inicia sesión con el mismo formulario que la web (`/auth/login`).
+///
+/// No se usan tokens `Authorization: Bearer`: el servidor los rechazaba
+/// (probablemente Apache/Plesk elimina esa cabecera) y todo daba 401.
 class SpotycaiApi {
-  SpotycaiApi({Dio? dio})
+  SpotycaiApi({Dio? dio, CookieJar? cookies})
     : _dio =
           dio ??
           Dio(
@@ -51,38 +50,62 @@ class SpotycaiApi {
               baseUrl: '$baseUrl/api/v1/',
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 30),
-              headers: {'Accept': 'application/json'},
             ),
-          ) {
+          ),
+      cookies = cookies ?? CookieJar() {
+    _dio.options.headers.addAll({'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'});
     _dio.interceptors.add(
       InterceptorsWrapper(
-        onRequest: (options, handler) {
-          final t = token;
-          if (t != null) {
-            options.headers['Authorization'] = 'Bearer $t';
-          } else if (options.method == 'GET') {
-            // Solo en lecturas: en un POST el Referer haría que Sanctum
-            // exigiera el token CSRF de la web (error 419).
-            options.headers['Referer'] = '$baseUrl/';
-            options.headers['Origin'] = baseUrl;
+        onRequest: (options, handler) async {
+          options.headers['Referer'] = '$baseUrl/';
+          options.headers['Origin'] = baseUrl;
+          if (options.method != 'GET' && options.extra['skipCsrf'] != true) {
+            final xsrf = await _xsrfToken() ?? await _refreshCsrf();
+            if (xsrf != null) options.headers['X-XSRF-TOKEN'] = xsrf;
           }
           handler.next(options);
         },
       ),
     );
+    _dio.interceptors.add(CookieManager(this.cookies));
   }
 
   static const baseUrl = 'https://play.spotycai.com';
-  static const tokenName = 'Spotycai Android';
-  static final instance = SpotycaiApi();
+
+  /// Instancia global. `main` la sustituye por una con cookies persistentes.
+  static SpotycaiApi instance = SpotycaiApi();
+
+  /// Crea la instancia global guardando las cookies en el dispositivo, para
+  /// que la sesión siga abierta al cerrar la app.
+  static Future<void> initPersistent() async {
+    final dir = await getApplicationSupportDirectory();
+    instance = SpotycaiApi(cookies: PersistCookieJar(storage: FileStorage('${dir.path}/cookies/')));
+  }
 
   final Dio _dio;
+  final CookieJar cookies;
 
-  /// Token de la sesión actual (null = invitado).
-  String? token;
-
-  /// Se llama cuando el servidor rechaza el token (sesión caducada o revocada).
+  /// Se llama cuando el servidor rechaza la sesión al intentar guardar algo.
   void Function()? onUnauthorized;
+
+  Future<String?> _xsrfToken() async {
+    final list = await cookies.loadForRequest(Uri.parse('$baseUrl/'));
+    for (final c in list) {
+      if (c.name == 'XSRF-TOKEN') return Uri.decodeComponent(c.value);
+    }
+    return null;
+  }
+
+  /// Pide a la web una cookie CSRF nueva.
+  Future<String?> _refreshCsrf() async {
+    try {
+      await _dio.get<dynamic>(
+        '$baseUrl/sanctum/csrf-cookie',
+        options: Options(extra: {'skipCsrf': true}, responseType: ResponseType.plain),
+      );
+    } catch (_) {}
+    return _xsrfToken();
+  }
 
   Future<Map<String, dynamic>> _send(
     String method,
@@ -91,12 +114,25 @@ class SpotycaiApi {
     Object? data,
   }) async {
     try {
-      final res = await _dio.request<dynamic>(
-        path,
-        queryParameters: query,
-        data: data,
-        options: Options(method: method),
-      );
+      Response<dynamic> res;
+      try {
+        res = await _dio.request<dynamic>(
+          path,
+          queryParameters: query,
+          data: data,
+          options: Options(method: method),
+        );
+      } on DioException catch (e) {
+        // 419 = token CSRF caducado: se renueva y se repite una vez.
+        if (e.response?.statusCode != 419) rethrow;
+        await _refreshCsrf();
+        res = await _dio.request<dynamic>(
+          path,
+          queryParameters: query,
+          data: data,
+          options: Options(method: method),
+        );
+      }
       final body = res.data;
       if (body is Map<String, dynamic>) return body;
       // Rutas inexistentes devuelven la web (HTML) con 200.
@@ -118,12 +154,13 @@ class SpotycaiApi {
             ? body['message'] as String
             : null;
       }
-      if (status == 401 && token != null && method != 'GET') onUnauthorized?.call();
+      if (status == 401 && method != 'GET') onUnauthorized?.call();
       throw ApiException(
         msg ??
             switch (status) {
               null => 'No hay conexión. Comprueba tu Internet (${e.type.name}).',
               401 => 'Tienes que iniciar sesión.',
+              419 => 'La sesión ha caducado. Vuelve a intentarlo.',
               403 => 'No tienes permiso para hacer esto.',
               404 => 'No se ha encontrado.',
               _ => 'Error del servidor ($status).',
@@ -174,11 +211,12 @@ class SpotycaiApi {
 
   // ------------------------------------------------------------------ Cuenta
 
-  Future<Session> login(String email, String password) async {
-    final j = await _post('auth/login', {
+  /// Inicia sesión con el formulario de la web. Devuelve el usuario.
+  Future<User> login(String email, String password) async {
+    final j = await _post('$baseUrl/auth/login', {
       'email': email.trim(),
       'password': password,
-      'token_name': tokenName,
+      'remember': true,
     });
     if (j['two_factor'] == true) {
       throw ApiException(
@@ -186,70 +224,55 @@ class SpotycaiApi {
         'Desactívala en la web para entrar desde la app.',
       );
     }
-    return _session(j);
+    return findUser(j) ?? (await account()).user ?? (throw ApiException('No se ha podido iniciar sesión.'));
   }
 
-  /// Registra la cuenta. Devuelve la sesión si el servidor la abre ya, o null
-  /// si antes hay que confirmar el correo.
-  Future<Session?> register(String email, String password) async {
-    final j = await _post('auth/register', {
+  /// Registra la cuenta. Devuelve el usuario si queda la sesión abierta, o
+  /// null si antes hay que confirmar el correo.
+  Future<User?> register(String email, String password) async {
+    final j = await _post('$baseUrl/auth/register', {
       'email': email.trim(),
       'password': password,
       'password_confirmation': password,
-      'token_name': tokenName,
     });
-    try {
-      return _session(j);
-    } on ApiException {
-      return null;
-    }
+    final user = findUser(j);
+    if (user == null || j['status'] == 'needs_email_verification') return null;
+    return user;
   }
 
-  /// Busca el token y el usuario en la respuesta. Según la versión de
-  /// BeMusic vienen en `user.access_token`, en la raíz o dentro de
-  /// `bootstrapData` (un JSON codificado como texto).
-  Session _session(Map<String, dynamic> j) {
-    String? token;
+  Future<void> logout() async {
+    try {
+      await _post('$baseUrl/auth/logout');
+    } catch (_) {}
+    await cookies.deleteAll();
+  }
+
+  /// Busca el usuario en una respuesta de la web. Puede venir en `user` o
+  /// dentro de `bootstrapData` (un JSON codificado como texto).
+  static User? findUser(Map<String, dynamic> j) {
     Map<String, dynamic>? user;
     void visit(dynamic node, int depth) {
-      if (depth > 6) return;
-      if (node is String && node.length > 1 && (node.startsWith('{') || node.startsWith('['))) {
+      if (user != null || depth > 6) return;
+      if (node is String && node.length > 1 && node.startsWith('{')) {
         try {
           visit(jsonDecode(node), depth + 1);
         } catch (_) {}
         return;
       }
       if (node is Map) {
-        final t = node['access_token'] ?? node['plainTextToken'];
-        if (token == null && t is String && t.isNotEmpty) token = t;
         final u = node['user'];
-        if (user == null && u is Map<String, dynamic> && u['id'] != null) {
+        if (u is Map<String, dynamic> && u['id'] != null) {
           user = u;
-          final ut = u['access_token'];
-          if (ut is String && ut.isNotEmpty) token = ut;
+          return;
         }
         for (final v in node.values) {
-          visit(v, depth + 1);
-        }
-      } else if (node is List) {
-        for (final v in node) {
           visit(v, depth + 1);
         }
       }
     }
 
     visit(j, 0);
-    final t = token;
-    if (t == null) {
-      throw ApiException(
-        'El servidor no ha devuelto una sesión válida '
-        '(respuesta: ${j.keys.take(6).join(', ')}).',
-      );
-    }
-    return Session(
-      token: t,
-      user: user != null ? User.fromJson(user!) : User(id: 0, name: 'Usuario'),
-    );
+    return user == null ? null : User.fromJson(user!);
   }
 
   /// Usuario actual y sus "me gusta" (los mismos datos con los que arranca la web).
