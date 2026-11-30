@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Noche de Carnaval: fondo de la app y de la pantalla de arranque. -->
-    <color name="carnaval_night">#FF1A1530</color>
-</resources>
