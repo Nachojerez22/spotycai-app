@@ -136,5 +136,21 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb logcat -c || true
-            flutter test integration_test/play_test.dart --reporter expanded || (adb logcat -d | grep -iE 'AndroidRuntime|FATAL|audio_service|spotycai' | tail -150; exit 1)
+            timeout 1200 flutter test integration_test/play_test.dart --reporter expanded; echo $? > test-exit.txt
+            timeout 60 adb logcat -d -b crash > logcat-crash.txt || true
+            timeout 60 adb logcat -d > logcat.txt || true
+            echo "== Cierres de la app (buffer crash) =="; tail -80 logcat-crash.txt || true
+            echo "== Errores =="; grep -E ' E |FATAL|AndroidRuntime' logcat.txt | grep -iE 'spotycai|AndroidRuntime|FATAL|flutter|audio' | tail -80 || true
+            exit $(cat test-exit.txt)
+
+      - name: Guardar el registro del emulador
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logcat-emulador
+          path: |
+            logcat.txt
+            logcat-crash.txt
+          if-no-files-found: ignore
+          retention-days: 7
 
