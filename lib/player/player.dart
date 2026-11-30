@@ -70,7 +70,7 @@ class PlayerController {
   Future<void> next() => _handler.skipToNext();
   Future<void> previous() => _handler.skipToPrevious();
 
-  Future<void> togglePlay() => player.playing ? player.pause() : player.play();
+  Future<void> togglePlay() => player.playing ? player.pause() : _handler.play();
 
   Future<void> setShuffle(bool enable) =>
       _handler.setShuffleMode(enable ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none);

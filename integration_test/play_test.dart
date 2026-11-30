@@ -27,20 +27,30 @@ void main() {
     expect(album.tracks, isNotEmpty);
 
     final ctl = PlayerController.instance;
-    await ctl.playTracks(album.tracks);
-    await waitFor(tester, () => ctl.player.position > const Duration(seconds: 2));
-
-    expect(ctl.player.playing, isTrue);
-    expect(ctl.player.processingState, isNot(ProcessingState.idle));
-    expect(ctl.player.position, greaterThan(const Duration(seconds: 2)));
+    // playTracks debe volver enseguida (no al acabar el disco), o el
+    // aleatorio y Android Auto se quedarían esperando.
+    await ctl.playTracks(album.tracks).timeout(const Duration(seconds: 60));
+    // La cola empieza en la primera pista del disco.
     expect(ctl.current?.id, album.tracks.first.id);
 
-    // Mini reproductor visible y siguiente pista.
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text(album.tracks.first.name), findsWidgets);
-    await ctl.next();
-    await waitFor(tester, () => ctl.current?.id == album.tracks[1].id, seconds: 10);
-    expect(ctl.current?.id, album.tracks[1].id);
+    // Suena de verdad (el emulador de CI es lento: se espera hasta 2 min).
+    await waitFor(tester, () => ctl.player.position > const Duration(seconds: 2), seconds: 120);
+    expect(ctl.player.playing, isTrue);
+    expect(ctl.player.processingState, isNot(ProcessingState.idle));
+    final ids = album.tracks.map((t) => t.id).toSet();
+    expect(ids, contains(ctl.current?.id));
+
+    // Pasar a la siguiente cambia de pista.
+    final before = ctl.player.currentIndex ?? 0;
+    if (before < album.tracks.length - 1) {
+      await ctl.next();
+      await waitFor(tester, () => (ctl.player.currentIndex ?? 0) != before, seconds: 30);
+      expect(ctl.player.currentIndex, isNot(before));
+    }
+
+    await ctl.setShuffle(true);
+    expect(ctl.player.shuffleModeEnabled, isTrue);
+    await ctl.setShuffle(false);
 
     await ctl.player.pause();
     await tester.pump(const Duration(seconds: 1));

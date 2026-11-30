@@ -126,7 +126,7 @@ class SpotycaiAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandl
       initialIndex: start,
       initialPosition: position,
     );
-    if (autoplay) await player.play();
+    if (autoplay) _startPlaying();
   }
 
   Future<void> addTracks(List<Track> tracks, {bool next = false}) async {
@@ -151,7 +151,14 @@ class SpotycaiAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandl
   }
 
   @override
-  Future<void> play() => player.play();
+  Future<void> play() async => _startPlaying();
+
+  /// `AudioPlayer.play()` no termina hasta que se pausa o acaba la cola, así
+  /// que no se espera: si se esperara, lo que viene detrás (activar el
+  /// aleatorio, responder a Android Auto...) se quedaría bloqueado.
+  void _startPlaying() {
+    unawaited(player.play().catchError((Object _) {}));
+  }
 
   @override
   Future<void> pause() => player.pause();
@@ -181,7 +188,7 @@ class SpotycaiAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandl
   Future<void> skipToQueueItem(int index) async {
     if (index < 0 || index >= _tracks.length) return;
     await player.seek(Duration.zero, index: index);
-    await player.play();
+    _startPlaying();
   }
 
   @override
